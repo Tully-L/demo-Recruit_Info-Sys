@@ -1,0 +1,1453 @@
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校招投递信息管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        // 配置Tailwind自定义颜色和字体
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        danger: '#EF4444',
+                        warning: '#F59E0B',
+                        dark: '#1E293B',
+                        light: '#F8FAFC'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            }
+            .transition-custom {
+                transition: all 0.3s ease;
+            }
+        }
+    </style>
+    <style>
+        /* 新增：编辑按钮样式 */
+        .edit-btn-text {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            line-height: 1rem;
+            background-color: #f0fdf4;
+            color: #16a34a;
+            border-radius: 0.25rem;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            min-width: fit-content;
+        }
+
+        .edit-btn-text:hover {
+            background-color: #dcfce7;
+        }
+        
+        /* 状态标签强制单行显示 */
+        .status-badge {
+            white-space: nowrap;
+            display: inline-block;
+            min-width: fit-content;
+        }
+        
+        /* 操作按钮容器强制单行显示 */
+        .action-buttons {
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-width: fit-content;
+        }
+        
+        /* 表格单元格防止换行 */
+        .no-wrap-cell {
+            white-space: nowrap;
+            min-width: fit-content;
+        }
+        
+        /* 表格整体样式优化 - 自适应布局 */
+        table {
+            table-layout: fixed;
+            width: 100%;
+        }
+        
+        /* 表格列宽分配 */
+        .col-company { width: 15%; }
+        .col-position { width: 35%; }
+        .col-location { width: 20%; }
+        .col-status { width: 15%; }
+        .col-actions { width: 15%; }
+        
+        /* 文本截断样式 */
+        .text-truncate {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+        
+        /* 确保表格容器可以水平滚动 */
+        .table-container {
+            overflow-x: auto;
+            min-width: 100%;
+        }
+        
+        /* 复制按钮样式 */
+        .copy-btn {
+            color: #059669;
+            transition: color 0.2s ease;
+        }
+        .copy-btn:hover {
+            color: #047857;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 text-dark min-h-screen flex flex-col">
+    <!-- 顶部导航 -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center">
+            <div class="flex items-center mb-4 md:mb-0">
+                <i class="fa fa-briefcase text-primary text-2xl mr-3"></i>
+                <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-dark">校招投递信息管理</h1>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button id="stats-btn"
+                    class="flex items-center px-4 py-2 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-custom">
+                    <i class="fa fa-bar-chart mr-2"></i>
+                    <span>投递统计</span>
+                </button>
+                <button id="add-btn"
+                    class="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom shadow-md">
+                    <i class="fa fa-plus mr-2"></i>
+                    <span>添加信息</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="flex-grow container mx-auto px-4 py-6">
+        <!-- 搜索和筛选区 -->
+        <div class="bg-white rounded-xl p-4 mb-6 card-shadow">
+            <div class="flex flex-col md:flex-row gap-4">
+                <div class="relative flex-grow">
+                    <i class="fa fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" id="search-input" placeholder="搜索公司、职位或备注..."
+                        class="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <select id="filter-status"
+                        class="px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                        <option value="all">所有状态</option>
+                        <option value="not投递">未投递</option>
+                        <option value="已投递">已投递</option>
+                        <option value="笔试">已笔试</option>
+                        <option value="面试">已面试</option>
+                        <option value="offer">已录用</option>
+                        <option value="拒绝">已拒绝</option>
+                    </select>
+                    <button id="clear-filter"
+                        class="px-4 py-3 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-custom">
+                        <i class="fa fa-refresh mr-1"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 信息列表区 -->
+        <div class="bg-white rounded-xl p-4 card-shadow overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[800px]">
+                    <thead>
+                        <tr class="border-b border-gray-200">
+                            <th class="py-4 px-3 text-left font-semibold text-gray-600 col-company">公司</th>
+                            <th class="py-4 px-3 text-left font-semibold text-gray-600 col-position">职位</th>
+                            <th class="py-4 px-3 text-left font-semibold text-gray-600 col-location">地点</th>
+                            <th class="py-4 px-3 text-left font-semibold text-gray-600 col-status">状态</th>
+                            <th class="py-4 px-3 text-left font-semibold text-gray-600 col-actions">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="info-list">
+                        <!-- 数据将通过JavaScript动态生成 -->
+                        <tr class="text-center">
+                            <td colspan="5" class="py-10 text-gray-500">
+                                <i class="fa fa-inbox text-4xl mb-3 block text-gray-300"></i>
+                                暂无投递信息，点击"添加信息"开始记录
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="flex justify-between items-center mt-6 px-2">
+                <div class="text-gray-600 text-sm">
+                    共 <span id="total-count" class="font-semibold text-primary">0</span> 条记录
+                </div>
+                <div class="flex space-x-2">
+                    <button id="prev-page"
+                        class="px-3 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-custom"
+                        disabled="">
+                        <i class="fa fa-chevron-left"></i>
+                    </button>
+                    <span id="page-info" class="px-3 py-1 text-gray-600">第 1 页</span>
+                    <button id="next-page"
+                        class="px-3 py-1 rounded border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-custom"
+                        disabled="">
+                        <i class="fa fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-white border-t border-gray-200 py-4 mt-6">
+        <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
+            <p>校招投递信息管理系统 © 2025 Tully</p>
+        </div>
+    </footer>
+
+    <!-- 添加/编辑信息模态框 -->
+    <div id="info-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto card-shadow">
+            <div class="p-6 border-b border-gray-200">
+                <h2 id="modal-title" class="text-xl font-bold">添加校招信息</h2>
+                <!-- 新增：实时保存提示 -->
+                <p class="text-xs text-gray-400 mt-1">内容已实时保存，无需手动提交</p>
+            </div>
+            <form id="info-form" class="p-6 space-y-5">
+                <input type="hidden" id="info-id">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                        <label for="company" class="block text-sm font-medium text-gray-700 mb-1">公司名称 <span
+                                class="text-danger">*</span></label>
+                        <input type="text" id="company" required=""
+                            class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                    </div>
+
+                    <div>
+                        <label for="position" class="block text-sm font-medium text-gray-700 mb-1">职位名称 <span
+                                class="text-danger">*</span></label>
+                        <input type="text" id="position" required=""
+                            class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                    </div>
+
+                    <div>
+                        <label for="location" class="block text-sm font-medium text-gray-700 mb-1">工作地点</label>
+                        <input type="text" id="location"
+                            class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                    </div>
+
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-gray-700 mb-1">投递状态 <span
+                                class="text-danger">*</span></label>
+                        <select id="status" required=""
+                            class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                            <option value="not投递">未投递</option>
+                            <option value="已投递">已投递</option>
+                            <option value="笔试">已笔试</option>
+                            <option value="面试">已面试</option>
+                            <option value="offer">已录用</option>
+                            <option value="拒绝">已拒绝</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="link" class="block text-sm font-medium text-gray-700 mb-1">招聘链接</label>
+                    <input type="url" id="link" placeholder="https://..."
+                        class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                </div>
+
+                <div>
+                    <label for="platform" class="block text-sm font-medium text-gray-700 mb-1">投递平台</label>
+                    <input type="text" id="platform" placeholder="如：公司官网、BOSS直聘、前程无忧等"
+                        class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom">
+                </div>
+
+                <div>
+                    <label for="feedback" class="block text-sm font-medium text-gray-700 mb-1">反馈记录</label>
+                    <textarea id="feedback" rows="2" placeholder="记录笔试/面试反馈、结果等"
+                        class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom"></textarea>
+                </div>
+
+                <div>
+                    <label for="notes" class="block text-sm font-medium text-gray-700 mb-1">备注信息</label>
+                    <textarea id="notes" rows="3" placeholder="记录截止日期、内推码、特殊要求等"
+                        class="w-full px-4 py-3 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-custom"></textarea>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-3 border-t border-gray-100">
+                    <button type="button" id="cancel-btn"
+                        class="px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-custom">取消</button>
+                    <!-- 按钮功能调整：从“保存”改为“完成”，仅关闭模态框 -->
+                    <button type="button" id="complete-btn"
+                        class="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom shadow-sm">完成</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 详情查看模态框 -->
+    <div id="detail-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto card-shadow">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center">
+                <h2 class="text-xl font-bold">投递详情</h2>
+                <button id="close-detail" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div id="detail-content" class="p-6 space-y-4">
+                <!-- 详情内容将通过JavaScript动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 统计模态框 -->
+    <div id="stats-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto card-shadow">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center">
+                <h2 class="text-xl font-bold">投递统计</h2>
+                <button id="close-stats" class="text-gray-400 hover:text-gray-600">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <div class="text-sm text-blue-600 mb-1">总投递数</div>
+                        <div id="total-stats" class="text-2xl font-bold text-blue-700">0</div>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <div class="text-sm text-green-600 mb-1">进行中</div>
+                        <div id="progress-stats" class="text-2xl font-bold text-green-700">0</div>
+                    </div>
+                    <div class="bg-purple-50 p-4 rounded-lg">
+                        <div class="text-sm text-purple-600 mb-1">已获Offer</div>
+                        <div id="offer-stats" class="text-2xl font-bold text-purple-700">0</div>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-4">投递状态分布</h3>
+                    <div id="status-chart" class="space-y-3">
+                        <!-- 状态分布图表将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 数据管理
+        let recruitmentData = JSON.parse(localStorage.getItem('recruitmentData')) || [];
+        let currentPage = 1;
+        const pageSize = 10;
+        let currentFilter = 'all';
+        let currentSearch = '';
+        // 新增：标记当前编辑的信息ID
+        let editingId = '';
+
+        // DOM元素
+        const infoList = document.getElementById('info-list');
+        const infoModal = document.getElementById('info-modal');
+        const detailModal = document.getElementById('detail-modal');
+        const statsModal = document.getElementById('stats-modal');
+        const infoForm = document.getElementById('info-form');
+        const addBtn = document.getElementById('add-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const completeBtn = document.getElementById('complete-btn'); // 新增：完成按钮
+        const searchInput = document.getElementById('search-input');
+        const filterStatus = document.getElementById('filter-status');
+        const clearFilter = document.getElementById('clear-filter');
+        const prevPageBtn = document.getElementById('prev-page');
+        const nextPageBtn = document.getElementById('next-page');
+        const pageInfo = document.getElementById('page-info');
+        const totalCountEl = document.getElementById('total-count');
+        const statsBtn = document.getElementById('stats-btn');
+        const closeStatsBtn = document.getElementById('close-stats');
+        const closeDetailBtn = document.getElementById('close-detail');
+
+        // 初始化：自动填充历史数据（如网易、Geek极客）
+        document.addEventListener('DOMContentLoaded', () => {
+            initDefaultData(); // 新增：初始化默认数据
+            renderList();
+            setupEventListeners();
+            setupAutoSave(); // 新增：设置实时自动保存
+        });
+
+        // 新增：初始化默认数据（若本地存储无数据，添加示例记录）
+        function initDefaultData() {
+            // 临时清除本地存储以重新加载所有数据（仅此次执行）
+            localStorage.removeItem('recruitmentData');
+            recruitmentData = [];
+
+            // 检查是否需要添加新数据（通过检查特定公司是否存在）
+            const hasNewData = recruitmentData.some(item => item.company === '腾讯');
+
+            if (recruitmentData.length === 0 || !hasNewData) {
+                const defaultData = [
+                    {
+                        id: '1718000000001',
+                        company: '网易',
+                        position: 'AI应用工程师（LLM/Agent方向）',
+                        location: '杭州',
+                        status: 'not投递',
+                        link: '',
+                        platform: '',
+                        feedback: '',
+                        notes: '',
+                        createdAt: new Date().toISOString()
+                    },
+                    {
+                        id: '1718000000002',
+                        company: 'Geek极客',
+                        position: '技术实习生/管培生 ：产品、前端、后端',
+                        location: '成都',
+                        status: 'not投递',
+                        link: '',
+                        platform: '',
+                        feedback: '',
+                        notes: '',
+                        createdAt: new Date().toISOString()
+                    },
+                    {
+                        id: '1718000000003',
+                        company: '腾讯',
+                        position: '覆盖游戏、金融科技、广告、AI、安全、内容等领域岗位',
+                        location: '全国及海外有岗位布局',
+                        status: 'not投递',
+                        link: '无（扫码投递）',
+                        platform: '腾讯校园招聘内推通道',
+                        feedback: '',
+                        notes: '1. 内推码：WGU47KC7；2. 招聘对象为2026届应届毕业生；3. 内推优先处理简历，福利体系完善',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000004',
+                        company: '字节跳动',
+                        position: '实习生岗位（北京：算法应用、用户研究等；上海：后端开发、算法工程师等；深圳：渲染引擎研发、机器学习等）',
+                        location: '北京、上海、深圳等多城市',
+                        status: 'not投递',
+                        link: 'https://www.liepin.com/company/7863078/?mscid=xy_cx_034',
+                        platform: '猎聘网字节跳动企业页面',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届海内外应届毕业生（实习可转正）；2. 实习周期3-6个月，本硕皆可投递；3. 招满即停，建议尽早投递',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000005',
+                        company: '小米集团',
+                        position: '实习生岗位（算法类、软件研发类、硬件研发类、测试类、供应链类、产品类、运营类、职能类）',
+                        location: '北京、武汉、上海、西安、南京等',
+                        status: 'not投递',
+                        link: 'https://hr.xiaomi.com/campus',
+                        platform: '小米集团校园招聘官网、「小米招聘」公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届海内外应届毕业生（2026年1月-12月毕业）；2. 超高转正比例，1v1导师带教；3. 每人最多投递2个职位，内推提升简历通过率',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000006',
+                        company: '宁德时代',
+                        position: '研发与工程类、计算机与AI类、质量类、市场类、供应链与运营类、职能类',
+                        location: '全球总部福建宁德、十余个国内制造基地与研发中心、5个海外国家（共20多个工作地点）',
+                        status: 'not投递',
+                        link: 'http://Talent.CATL.com',
+                        platform: '宁德时代校园招聘官网、「CATL宁德时代招聘」微信公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届全球应届毕业生（2025年9月-2026年12月毕业）；2. 提供3600+offer，每人有2次投递机会；3. 9月起超27场校园宣讲，现场可获「面试直通卡」',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000007',
+                        company: '海康威视',
+                        position: '算法/网络安全/大数据类、器件电路类、软件/嵌入式类、硬件/结构类、国内/国际营销/技术支持类等',
+                        location: '研发岗：杭州、武汉、西安、上海、石家庄、成都等；国际业务/国内业务/供应链：多城市布局',
+                        status: 'not投递',
+                        link: 'https://campushr.hikvision.com',
+                        platform: '「海康威视招聘」公众号、海康威视校招官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2025年1月-2026年12月毕业学生；2. 校招流程：网申→测评（必做）→笔试（部分岗位）→面试→发放OFFER；3. 岗位招满即停，9月起开展宣讲会',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000008',
+                        company: '一汽-大众',
+                        position: '研发类、营销管理类、制造工艺类、车联网类、数字化技术类、采购管理类等',
+                        location: '长春、杭州、青岛、佛山、成都',
+                        status: 'not投递',
+                        link: 'https://www.faw-vw.com（点击"Job"投递）',
+                        platform: '「一汽大众招聘」官方公众号、一汽-大众官网',
+                        feedback: '',
+                        notes: '1. 连续16年获"中国杰出雇主"；2. 招聘对象为2026届应届毕业生，专业需求含计算机、电子信息、自动化等；3. 校招流程：简历投递→综合测评→面试→签约',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000009',
+                        company: '中广核（中国广核集团）',
+                        position: '核电业务及新能源、铀业等相关岗位',
+                        location: '全国各地及10+海外国家地区',
+                        status: 'not投递',
+                        link: 'https://cgn.hotjob.cn（PC端）、中广核校园招聘微官网（移动端）',
+                        platform: '中广核校园招聘官网、「中广核校园招聘」公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2025届、2026届海内外毕业生（大专至博士）；2. 薪酬：博士24万起/年，硕士19万起/年，本科17万起/年；3. 校招流程：网申→筛选→测评→面试→体检→签约',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000010',
+                        company: '中国银行四川省分行',
+                        position: '管理培训生、信息科技岗、营业网点业务岗(营销服务)、营业网点业务岗(综合服务)',
+                        location: '四川省（机构覆盖全省各市州）',
+                        status: 'not投递',
+                        link: 'https://campus.chinahr.com/pages/2026-boc',
+                        platform: '中国银行校园招聘网站',
+                        feedback: '',
+                        notes: '1. 招聘人数390人；2. 招聘对象：2025年1月1日-2026年7月31日毕业初次就业人员；3. 简历投递截止2025年10月10日24点；4. 最多申请4个岗位，同一家一级机构最多1个',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000011',
+                        company: '中国邮政储蓄银行',
+                        position: '未明确具体岗位（需登录官网查看）',
+                        location: '全国范围内有岗位布局',
+                        status: 'not投递',
+                        link: 'https://psbc2026.zhaopin.com/',
+                        platform: '中国邮政储蓄银行校园招聘官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 具体岗位、专业要求需登录官网查询；3. 提供稳定职业发展平台与完善福利',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000012',
+                        company: '中国电信',
+                        position: '网络建设工程师、应急通信工程师、AI算法工程师、大数据集成工程师、IT开发与运维等',
+                        location: '北京市（省本部）',
+                        status: 'not投递',
+                        link: 'https://wejob.chinatelecom.com.cn/wt/TELE/mobweb/v8/position/list?openid=oxJ6tjkZwF6pKmp8v4Zks4GUU1Ok&recruitType=&channelId=&brandCode=1&request_locale=zh_CN',
+                        platform: '中国电信微官网招聘系统',
+                        feedback: '',
+                        notes: '1. 内推码：RLHBBHGDHC；2. 学历要求本科及以上（部分岗位硕士及以上）；3. 专业需求：通信、计算机、软件工程、AI、电子信息等；4. 需良好专业基础及沟通能力',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000013',
+                        company: '华虹集团',
+                        position: '研发设计类、工程技术类、产品品质类、智能制造类、综合职能类',
+                        location: '上海（浦东金桥、张江、康桥）、江苏无锡等基地',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s/jMtVU8dGBjaU8Jql1DRwNA（PC端点击原文投递）',
+                        platform: '华虹集团校园招聘官网、「华虹集团微招聘」公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 聚焦集成电路制造领域，员工超16000人；3. 校招流程：网申→宣讲会→简历筛选→测评→面试→发放offer；4. 9月起开启全国线下宣讲',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000014',
+                        company: '公牛集团',
+                        position: '技术岗（产品经理、电子研发、信息技术、软件开发、AI算法等）、非技术岗（物流管理、财务管理等）、营销岗（海外销售、技术支持等）',
+                        location: '宁波慈溪、上海、深圳、惠州',
+                        status: 'not投递',
+                        link: 'https://gongniu.zhiye.com/Campus',
+                        platform: '公牛集团校园招聘官网、「公牛集团招聘」公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届本科/硕士（2026年1-7月毕业）；2. 校招流程：网申/宣讲会→初试→复试→线上测评→发放OFFER；3. 福利含五险一金、住房补贴/免费住宿、1对1导师带教',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000015',
+                        company: '携程集团',
+                        position: '研发类、产品类、综合类及人才计划相关岗位',
+                        location: '全球范围内有岗位布局',
+                        status: 'not投递',
+                        link: 'https://campus.ctrip.com',
+                        platform: '携程校招官网、「携程招聘」公众号及小红书账号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生（2025.09.01-2026.08.31毕业）；2. 研发类笔试9月4日、6日、18日等，每人仅1次投递机会；3. 9月起全球校园宣讲',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000016',
+                        company: '四川中软国际信息技术有限公司',
+                        position: '前端开发工程师、后端开发工程师、软件测试工程师、数据实施、Python(大模型)开发、产品经理',
+                        location: '四川省宜宾市',
+                        status: 'not投递',
+                        link: '无（邮箱投递）',
+                        platform: '邮箱投递（815478283@qq.com）',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届计算机相关专业学生；2. 前端需熟练Vue、HTML/CSS/JS等，后端需熟练Java、SpringBoot等；3. 简历投递需备注投递岗位',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000017',
+                        company: '汉得信息',
+                        position: '数据开发实习生（成都地区）',
+                        location: '武侯区天府大道中段1306号天府软件园',
+                        status: 'not投递',
+                        link: '无（邮箱投递）',
+                        platform: '邮箱投递（qinglin.li@hand-china.com）',
+                        feedback: '',
+                        notes: '1. 招聘对象为26届计算机相关专业学生；2. 实习薪资200元/天；3. 熟悉Java/SSM/Spring Boot或Hadoop/Hive/Spark者优先，有数据相关项目经验优先',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000018',
+                        company: '数之联',
+                        position: '算法校招生、算法实习生、后端开发实习生（JAVA、C＃）、前端开发实习生',
+                        location: '推测为成都地区',
+                        status: 'not投递',
+                        link: '无（未提及具体渠道）',
+                        platform: '建议关注企业官网或招聘公众号',
+                        feedback: '',
+                        notes: '1. 算法校招生（25年毕业研究生）：薪资13～16K；2. 实习生薪资3～4K（算法）、2.5～3.5K（前端）；3. 实习生需满足实习时长要求，表现优秀可转正',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000019',
+                        company: '黑葵科技（机器人公司）',
+                        position: '暑假科研实习生',
+                        location: '郫都菁蓉镇',
+                        status: 'not投递',
+                        link: '无（邮箱投递）',
+                        platform: '邮箱投递（570984581@qq.com）',
+                        feedback: '',
+                        notes: '1. 招聘要求：自动化、AI、大数据相关专业大三以上，郫都高校或有住宿者优先；2. 实习待遇2K—3K；3. 联系电话13060002255（苏老师）',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000020',
+                        company: '杭州银行',
+                        position: '总行信息技术部培训生（人工智能new、软件研发、数据研发、系统管理）',
+                        location: '未明确具体城市（总行所在地为杭州）',
+                        status: 'not投递',
+                        link: 'https://myjob.hzbank.com.cn（选择"校园招聘"模块）',
+                        platform: '杭州银行招聘官网',
+                        feedback: '',
+                        notes: '1. 简历投递截止2025年10月20日24:00；2. 流程：网申→9-10月在线测评/初面→10月下旬统一笔试→11-12月面试→11月-次年2月试岗/体检/录用；3. 仅可投递2个志愿，投递后不可修改',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000021',
+                        company: '中国民生银行',
+                        position: '"扬帆"实习岗位',
+                        location: '成都',
+                        status: 'not投递',
+                        link: 'https://career.cmbc.com.cn/#/app/recruitmentview/1...',
+                        platform: '-',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 岗位选择多，可多投递尝试',
+                        createdAt: '2025-09-11T10:26:44.000Z'
+                    },
+                    {
+                        id: '1718000000022',
+                        company: '海目星',
+                        position: '软件相关岗位',
+                        location: '深圳、成都、江门、常州、东莞、上海、沈阳',
+                        status: 'not投递',
+                        link: 'https://jsj.top/f/cUgYD9',
+                        platform: '-',
+                        feedback: '',
+                        notes: '1. 26届校招岗位；2. 招聘对象为2026届应届毕业生，软件相关专业优先',
+                        createdAt: '2025-09-11T10:30:52.000Z'
+                    },
+                    {
+                        id: '1718000000023',
+                        company: '特隆美储能',
+                        position: '软件工程师、算法工程师、硬件工程师、结构工程师、仿真工程师',
+                        location: '-',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s/NwqJhb7B8D-44lq8hu0pJQ',
+                        platform: '1. 邮箱：Tlmhrhr@163.com（命名：姓名+学校+专业+应聘岗位）；2. 扫描网申二维码；3. 宣讲会现场投递；4. 猎聘/智联搜索"特隆美储能"',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 岗位覆盖多技术方向，与物联网专业匹配度较高',
+                        createdAt: '2025-09-11T10:40:37.000Z'
+                    },
+                    {
+                        id: '1718000000024',
+                        company: '祥承科技',
+                        position: '研发类（Android开发、驱动、基带、软件测试、射频、结构、硬件测试等工程师，研发/软件项目经理，PCB工程师，算法工程师）',
+                        location: '未明确具体城市',
+                        status: 'not投递',
+                        link: 'xchengtech.zhiye.com（PC端）',
+                        platform: '祥承科技校招官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 校招流程：网申→在线测评/笔试→面试→实习/入职→签约→OFFER发放',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000025',
+                        company: '凯翼汽车',
+                        position: '国际营销、国内销售、研发设计、智能制造、职能支持、供应链相关岗位（具体待正式启动）',
+                        location: '未明确具体城市（需以正式信息为准）',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s/v3XIbMCeOPorJgRWzEO2Zg',
+                        platform: '凯翼汽车校园招聘渠道（当前为预告，正式通道待启动）',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届本科及以上应届毕业生；2. 覆盖工科、理科、商科、管理类专业；3. 有「订单班计划」，提供提前签约、导师带教、毕业直通入职',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000026',
+                        company: '特锐德',
+                        position: '技术类（电气设计、机械设计等工程师）、国际类（国际大客户代表等）、生产交付管理类（计划调度等）、计算机&职能类（软件开发等）、营销类',
+                        location: '青岛（崂山总部、西海岸基地）、成都基地、宜昌基地',
+                        status: 'not投递',
+                        link: 'https://www.qdtgood.com（官网投递）',
+                        platform: '「特锐德招聘」公众号、特锐德官网',
+                        feedback: '',
+                        notes: '1. 创业板第一股（股票代码300001），员工超10000人；2. 招聘对象为2026届应届毕业生；3. 福利含五险一金、员工宿舍、股权激励、购房无息借款；4. 多通道晋升，师徒制培养',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000027',
+                        company: '中新赛克',
+                        position: '技术类（C开发、嵌入式开发、JAVA后台等）、市场类（国内/国际销售管培生等）、职能类（财务专员等）',
+                        location: '南京、重庆、深圳等',
+                        status: 'not投递',
+                        link: 'http://hturl.cc/1pkec',
+                        platform: '中新赛克校招投递链接',
+                        feedback: '',
+                        notes: '1. 国有控股上市公司，专精特新"小巨人"，研发人员占比65%+；2. 招聘对象为2026届应届毕业生（2026年1-12月毕业）；3. 福利含五险一金、安家费、双导师制；4. 校招流程：网申→HR初面→技术面试→综合面试→OFFER',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000028',
+                        company: '东风汽车研发总院',
+                        position: '新能源、智能化领域顶尖技术岗位（"追风者"计划）',
+                        location: '湖北武汉',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s?__biz=MzI1MDQ3Mzg4MA==&mid=2247579776&idx=2&sn=013533b27681fec777e3f100586be708&chksm=e877829802caf9b9722fc70736e945728325798e93db503e602764c8c116fd8e1c9e58c485a7&mpshare=1&scene=23&srcid=07219RWEwA18pevg55QXHsED&sharer_shareinfo=117d3247b09277003c38e96d53abd19d&sharer_shareinfo_first=117d3247b09277003c38e96d53abd19d#rd（扫码投递）',
+                        platform: '扫码投递简历',
+                        feedback: '',
+                        notes: '1. "追风者"计划每年招募≤20人，面向2026届硕、博士；2. 需求方向：智能座舱、智能车控、AI、智能驾驶等；3. 福利：百万年薪、专属团队、定制化培养；4. 联系电话027-84307468',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000029',
+                        company: '长安汽车',
+                        position: '新能源三电、算法开发类、整车开发类、研发类、供应链类、造型设计类等',
+                        location: '重庆、北京、上海、哈尔滨、西安、成都、武汉、杭州、合肥及海外（泰国、新加坡等）',
+                        status: 'not投递',
+                        link: 'https://changan.zhiye.com/Campus（PC端）',
+                        platform: '「长安汽车招聘」微信公众号、长安汽车校园招聘官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届全球高校毕业生（本科及以上，CET-4+）；2. 校招流程：8月29日起网申/测评→9月上旬起面试→9月中下旬起OFFER；3. 9月中旬起线下宣讲，11月及次年海外宣讲',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000030',
+                        company: '中铁一局',
+                        position: '工程技术岗、安全管理岗、电气管理类、工程试验岗、商务管理岗、财会金融岗等',
+                        location: '全国各省市区（除台湾）及新加坡、巴基斯坦等，成员单位多城市分布',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s?__biz=MzA3OTMyMjgyNA==&mid=2651293455&idx=1&sn=24574362a6e47c736c45104fdf3b038b&chksm=85b9d53ffc1775e7744e5a3f44fab453e84f20ad733ddd573536d0e6a0582289ffc7538b7304&mpshare=1&scene=23&srcid=0829oBkM9AR0YhUIgLhTzirE&sharer_shareinfo=8f32ef6e1979c56bfdd7af3de685c596&sharer_shareinfo_first=224368f6f80f203367148a954ddc9704#rd（扫码投递）',
+                        platform: '扫码投递、校招专场（关注学校就业网）',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届本科及硕士（身体健康、成绩优秀）；2. 专业需求：土木工程、安全工程、通信工程、材料科学等；3. 福利含五险一金、用餐补贴、免费住宿；4. "双导师带徒"培养体系',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000031',
+                        company: '海成科技',
+                        position: 'JAVA开发、总助（销售方向）',
+                        location: '成都市高新区（天府一街两江国际B座1001）',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s/9DjVa0s0v3r4YiPiY0J8JQ（邮箱投递）',
+                        platform: '邮箱投递（fuyao@seatrendgrp.com）、「海成Young貌」公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. JAVA开发：本科+计算机相关专业，热爱技术；3. 总助（销售）：本科+理工类优先，需全国出差；4. 邮件标题：应聘岗位+专业+姓名；5. 转正需通过考核并签三方',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000032',
+                        company: '成都数创物联科技有限公司',
+                        position: '实习生（项目助理）',
+                        location: '成都地区（未明确具体地址）',
+                        status: 'not投递',
+                        link: '无（咨询电话沟通）',
+                        platform: '咨询电话（028-61529489）',
+                        feedback: '',
+                        notes: '1. 招聘对象：26届在校生（25届优秀毕业生可推介），计算机/电气自动化相关专业；2. 培养方向：售前工程师/解决方案工程师/项目管理；3. 实习薪酬面议',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000033',
+                        company: '核桃编程',
+                        position: '编程辅导老师',
+                        location: '北京海淀区、西安雁塔区、郑州金水区、成都武侯区、武汉洪山区等多城市',
+                        status: 'not投递',
+                        link: '无（公众号添加对应城市HR微信投递）',
+                        platform: '核桃编程校园招聘公众号',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 综合年薪10-12w（无责任底薪+课时费+奖金）；3. 工作时间：每周二/四/五/六/日13:00-21:00，周一休息；4. 福利含六险一金、补充医疗、带薪假期',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000034',
+                        company: '心田花开',
+                        position: '储备管理（教学管培生）、学科教学（情商体系教师等）、素养教学（书法教师等）、教研、市场（运营/招生专员等）',
+                        location: '成都、重庆、西安、武汉、长沙等十城',
+                        status: 'not投递',
+                        link: 'https://mp.weixin.qq.com/s/RN2Gr2Ccv-u6EFzntOgn3Q（公众号或QQ群投递）',
+                        platform: '「心田花开」公众号、秋招QQ群',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 薪酬：储备管理13-22W/年，学科教学10-17W/年；3. 福利含五险一金（毕业即缴）、带薪培训、寒暑小长假；4. 校招流程：网申→初试→复试→OFFER→培训上岗',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000035',
+                        company: '龙思云(北京)科技有限公司',
+                        position: '技术支持工程师',
+                        location: '成都（成华区为主，可能涉及南京、广州）',
+                        status: 'not投递',
+                        link: '无',
+                        platform: '招聘邮箱（ran.an@cloud4china.com）',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届本科及以上，计算机/机械工程相关专业优先；2. 熟悉多操作系统配置及常用命令，有虚拟化/CAD/CAE经验优先；3. 薪酬含基本工资+绩效+项目奖金+年终奖；4. 福利含补充医疗、五险一金、出差补助；5. 流程：邮箱投递→HR一面→技术二面→录用→试用期→正式',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000036',
+                        company: '中国邮政集团',
+                        position: '未明确具体岗位（联合招聘岗位需登录官网查看）',
+                        location: '全国范围内有岗位布局',
+                        status: 'not投递',
+                        link: 'https://chinapost2026.zhaopin.com/',
+                        platform: '中国邮政集团联合招聘官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 邮政系统联合校招，覆盖多业务板块；3. 国企背景，稳定工作环境与健全培养体系',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000037',
+                        company: '雪川食品',
+                        position: '未明确具体岗位（需登录官网查看）',
+                        location: '未明确具体城市（需登录官网查询）',
+                        status: 'not投递',
+                        link: 'https://snowvalleyfood.zhiye.com/campus',
+                        platform: '雪川食品校园招聘官网',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生；2. 简历投递：官网"加入我们-校园招聘"通道；3. 具体岗位、专业要求需登录官网查询',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    },
+                    {
+                        id: '1718000000038',
+                        company: '零跑汽车',
+                        position: '电子与信息产品线岗位（深度学习算法工程师、端到端大模型算法工程师、Android应用开发工程师等）',
+                        location: '未明确具体城市',
+                        status: 'not投递',
+                        link: '无（公众号投递）',
+                        platform: '关注"零跑招聘"公众号→校园招聘号-实习生招聘2',
+                        feedback: '',
+                        notes: '1. 招聘对象为2026届应届毕业生（实习生岗位）；2. 校招流程：即日网申/内推→测评→笔试（按需）→面试→到岗实习→OFFER；3. 面试以远程线上为主',
+                        createdAt: '2025-09-11T00:00:00.000Z'
+                    }
+                ];
+
+                if (recruitmentData.length === 0) {
+                    // 如果没有数据，直接使用默认数据
+                    recruitmentData = defaultData;
+                } else {
+                    // 如果有数据，合并新数据（避免重复）
+                    const existingCompanies = new Set(recruitmentData.map(item => item.company));
+                    const newData = defaultData.filter(item => !existingCompanies.has(item.company));
+                    recruitmentData = [...recruitmentData, ...newData];
+                }
+
+                localStorage.setItem('recruitmentData', JSON.stringify(recruitmentData));
+            }
+        }
+
+        // 新增：设置实时自动保存（监听表单输入）
+        function setupAutoSave() {
+            const formInputs = infoForm.querySelectorAll('input, select, textarea');
+            formInputs.forEach(input => {
+                input.addEventListener('input', debounce(autoSaveInfo, 300)); // 防抖避免频繁保存
+            });
+        }
+
+        // 新增：防抖函数（优化性能）
+        function debounce(func, delay) {
+            let timer;
+            return function () {
+                clearTimeout(timer);
+                timer = setTimeout(() => func.apply(this, arguments), delay);
+            };
+        }
+
+        // 新增：实时自动保存逻辑
+        function autoSaveInfo() {
+            const id = document.getElementById('info-id').value || editingId;
+            const info = {
+                company: document.getElementById('company').value.trim(),
+                position: document.getElementById('position').value.trim(),
+                location: document.getElementById('location').value.trim(),
+                status: document.getElementById('status').value,
+                link: document.getElementById('link').value.trim(),
+                platform: document.getElementById('platform').value.trim(),
+                feedback: document.getElementById('feedback').value.trim(),
+                notes: document.getElementById('notes').value.trim()
+            };
+
+            // 验证必填项（公司、职位、状态）
+            if (!info.company || !info.position) return;
+
+            if (id) {
+                // 编辑现有信息
+                const index = recruitmentData.findIndex(item => item.id === id);
+                if (index !== -1) {
+                    recruitmentData[index] = { ...recruitmentData[index], ...info };
+                }
+            } else {
+                // 新增信息（生成唯一ID）
+                const newId = Date.now().toString();
+                info.id = newId;
+                info.createdAt = new Date().toISOString();
+                recruitmentData.unshift(info);
+                editingId = newId; // 标记当前新增的ID
+            }
+
+            // 保存到本地存储
+            localStorage.setItem('recruitmentData', JSON.stringify(recruitmentData));
+            // 实时更新列表和统计
+            renderList();
+            updateStats();
+        }
+
+        // 设置事件监听
+        function setupEventListeners() {
+            // 模态框控制
+            addBtn.addEventListener('click', () => openModal());
+            cancelBtn.addEventListener('click', () => closeModal());
+            completeBtn.addEventListener('click', () => closeModal()); // 新增：完成按钮关闭模态框
+            infoModal.addEventListener('click', (e) => {
+                if (e.target === infoModal) closeModal();
+            });
+            detailModal.addEventListener('click', (e) => {
+                if (e.target === detailModal) closeDetailModal();
+            });
+            closeDetailBtn.addEventListener('click', closeDetailModal);
+
+            // 统计模态框
+            statsBtn.addEventListener('click', openStatsModal);
+            closeStatsBtn.addEventListener('click', closeStatsModal);
+            statsModal.addEventListener('click', (e) => {
+                if (e.target === statsModal) closeStatsModal();
+            });
+
+            // 取消表单默认提交（已改为实时保存）
+            infoForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                closeModal(); // 提交时仅关闭模态框
+            });
+
+            // 搜索和筛选
+            searchInput.addEventListener('input', (e) => {
+                currentSearch = e.target.value.trim().toLowerCase();
+                currentPage = 1;
+                renderList();
+            });
+
+            filterStatus.addEventListener('change', (e) => {
+                currentFilter = e.target.value;
+                currentPage = 1;
+                renderList();
+            });
+
+            clearFilter.addEventListener('click', () => {
+                searchInput.value = '';
+                filterStatus.value = 'all';
+                currentSearch = '';
+                currentFilter = 'all';
+                currentPage = 1;
+                renderList();
+            });
+
+            // 分页控制
+            prevPageBtn.addEventListener('click', () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderList();
+                }
+            });
+
+            nextPageBtn.addEventListener('click', () => {
+                const filteredData = getFilteredData();
+                const totalPages = Math.ceil(filteredData.length / pageSize);
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderList();
+                }
+            });
+        }
+
+        // 获取筛选后的数据
+        function getFilteredData() {
+            return recruitmentData.filter(item => {
+                // 状态筛选
+                if (currentFilter !== 'all' && item.status !== currentFilter) {
+                    return false;
+                }
+
+                // 搜索筛选
+                if (currentSearch) {
+                    const searchableText = `${item.company} ${item.position} ${item.notes}`.toLowerCase();
+                    if (!searchableText.includes(currentSearch)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+        }
+
+        // 渲染列表：优化操作栏，增加“编辑”文字按钮
+        function renderList() {
+            const filteredData = getFilteredData();
+            const totalPages = Math.ceil(filteredData.length / pageSize);
+            const startIndex = (currentPage - 1) * pageSize;
+            const paginatedData = filteredData.slice(startIndex, startIndex + pageSize);
+
+            // 更新总数显示
+            totalCountEl.textContent = filteredData.length;
+
+            // 更新分页信息
+            pageInfo.textContent = `第 ${currentPage} 页 / 共 ${totalPages || 1} 页`;
+            prevPageBtn.disabled = currentPage <= 1;
+            nextPageBtn.disabled = currentPage >= totalPages || totalPages === 0;
+
+            // 清空列表
+            infoList.innerHTML = '';
+
+            // 没有数据时显示空状态
+            if (paginatedData.length === 0) {
+                infoList.innerHTML = `
+                    <tr class="text-center">
+                        <td colspan="5" class="py-10 text-gray-500">
+                            <i class="fa fa-search text-4xl mb-3 block text-gray-300"></i>
+                            没有找到匹配的信息
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // 渲染数据
+            paginatedData.forEach(item => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-100 hover:bg-gray-50 transition-custom';
+
+                // 根据状态设置不同的标签样式
+                let statusClass = '';
+                let statusText = '';
+
+                switch (item.status) {
+                    case 'not投递':
+                        statusClass = 'bg-gray-100 text-gray-800';
+                        statusText = '未投递';
+                        break;
+                    case '已投递':
+                        statusClass = 'bg-blue-100 text-blue-800';
+                        statusText = '已投递';
+                        break;
+                    case '笔试':
+                        statusClass = 'bg-purple-100 text-purple-800';
+                        statusText = '已笔试';
+                        break;
+                    case '面试':
+                        statusClass = 'bg-yellow-100 text-yellow-800';
+                        statusText = '已面试';
+                        break;
+                    case 'offer':
+                        statusClass = 'bg-green-100 text-green-800';
+                        statusText = '已录用';
+                        break;
+                    case '拒绝':
+                        statusClass = 'bg-red-100 text-red-800';
+                        statusText = '已拒绝';
+                        break;
+                }
+
+                // 操作栏优化：增加“编辑”文字按钮（原图标保留）
+                row.innerHTML = `
+                    <td class="py-4 px-3 col-company">
+                        <div class="font-medium text-truncate" title="${item.company}">${item.company}</div>
+                    </td>
+                    <td class="py-4 px-3 col-position">
+                        <div class="text-truncate" title="${item.position}">${item.position}</div>
+                    </td>
+                    <td class="py-4 px-3 col-location">
+                        <div class="text-truncate" title="${item.location || '-'}">${item.location || '-'}</div>
+                    </td>
+                    <td class="py-4 px-3 col-status">
+                        <span class="px-2 py-1 rounded-full text-xs font-medium status-badge ${statusClass}">${statusText}</span>
+                    </td>
+                    <td class="py-4 px-3 col-actions">
+                        <div class="action-buttons">
+                            <button class="copy-btn copy-info-btn" data-id="${item.id}" title="一键复制校招信息">
+                                <i class="fa fa-copy"></i>
+                            </button>
+                            <button class="edit-btn-text edit-btn" data-id="${item.id}">
+                                <i class="fa fa-edit mr-1"></i>编辑
+                            </button>
+                            <button class="text-red-500 hover:text-red-700 delete-btn" data-id="${item.id}" title="删除">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+
+                infoList.appendChild(row);
+            });
+
+            // 为操作按钮添加事件监听
+            document.querySelectorAll('.copy-info-btn').forEach(btn => {
+                btn.addEventListener('click', () => copyRecruitmentInfo(btn.dataset.id));
+            });
+
+            document.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', () => editInfo(btn.dataset.id));
+            });
+
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', () => deleteInfo(btn.dataset.id));
+            });
+        }
+
+        // 打开模态框：记录当前编辑ID
+        function openModal(isEdit = false, data = null) {
+            editingId = ''; // 重置编辑ID
+            if (isEdit && data) {
+                document.getElementById('modal-title').textContent = '编辑校招信息';
+                document.getElementById('info-id').value = data.id;
+                document.getElementById('company').value = data.company;
+                document.getElementById('position').value = data.position;
+                document.getElementById('location').value = data.location || '';
+                document.getElementById('status').value = data.status;
+                document.getElementById('link').value = data.link || '';
+                document.getElementById('platform').value = data.platform || '';
+                document.getElementById('feedback').value = data.feedback || '';
+                document.getElementById('notes').value = data.notes || '';
+                editingId = data.id; // 标记当前编辑的ID
+            } else {
+                document.getElementById('modal-title').textContent = '添加校招信息';
+                infoForm.reset();
+                document.getElementById('info-id').value = '';
+            }
+
+            infoModal.classList.remove('hidden');
+            // 添加淡入动画
+            setTimeout(() => {
+                infoModal.querySelector('div').classList.add('scale-100');
+                infoModal.querySelector('div').classList.remove('scale-95');
+            }, 10);
+        }
+
+        // 关闭模态框：重置编辑ID
+        function closeModal() {
+            const modalContent = infoModal.querySelector('div');
+            modalContent.classList.add('scale-95');
+            modalContent.classList.remove('scale-100');
+            setTimeout(() => {
+                infoModal.classList.add('hidden');
+                infoForm.reset();
+                editingId = ''; // 重置编辑ID
+            }, 300);
+        }
+
+        // 一键复制校招信息
+        function copyRecruitmentInfo(id) {
+            const info = recruitmentData.find(item => item.id === id);
+            if (!info) return;
+
+            // 构建复制文本
+            let copyText = `【校招信息】\n`;
+            copyText += `公司：${info.company}\n`;
+            copyText += `职位：${info.position}\n`;
+            copyText += `地点：${info.location || '未明确'}\n`;
+            copyText += `状态：${info.status}\n`;
+            
+            if (info.platform) {
+                copyText += `投递平台：${info.platform}\n`;
+            }
+            
+            if (info.link && info.link !== '无' && info.link !== '无（扫码投递）' && info.link !== '无（邮箱投递）') {
+                copyText += `招聘链接：${info.link}\n`;
+            }
+            
+            if (info.notes) {
+                copyText += `备注信息：${info.notes}\n`;
+            }
+            
+            if (info.feedback) {
+                copyText += `反馈记录：${info.feedback}\n`;
+            }
+
+            // 复制到剪贴板
+            navigator.clipboard.writeText(copyText).then(() => {
+                // 显示复制成功提示
+                showCopySuccess();
+            }).catch(err => {
+                // 降级方案：使用传统方法复制
+                const textArea = document.createElement('textarea');
+                textArea.value = copyText;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showCopySuccess();
+            });
+        }
+
+        // 显示复制成功提示
+        function showCopySuccess() {
+            // 创建提示元素
+            const toast = document.createElement('div');
+            toast.className = 'fixed top-4 right-4 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 transition-all duration-300';
+            toast.innerHTML = '<i class="fa fa-check mr-2"></i>校招信息已复制到剪贴板';
+            document.body.appendChild(toast);
+
+            // 3秒后移除提示
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => {
+                    document.body.removeChild(toast);
+                }, 300);
+            }, 3000);
+        }
+
+        // 查看详情：保留编辑入口
+        function viewInfo(id) {
+            const info = recruitmentData.find(item => item.id === id);
+            if (!info) return;
+
+            // 根据状态设置样式
+            let statusClass = '';
+            switch (info.status) {
+                case 'not投递': statusClass = 'bg-gray-100 text-gray-800'; break;
+                case '已投递': statusClass = 'bg-blue-100 text-blue-800'; break;
+                case '笔试': statusClass = 'bg-purple-100 text-purple-800'; break;
+                case '面试': statusClass = 'bg-yellow-100 text-yellow-800'; break;
+                case 'offer': statusClass = 'bg-green-100 text-green-800'; break;
+                case '拒绝': statusClass = 'bg-red-100 text-red-800'; break;
+            }
+
+            // 格式化日期
+            const formattedDate = info.createdAt ? new Date(info.createdAt).toLocaleString() : '';
+
+            // 构建详情HTML：保留编辑按钮
+            document.getElementById('detail-content').innerHTML = `
+                <div class="border-b border-gray-100 pb-4">
+                    <h3 class="text-2xl font-bold mb-2">${info.company}</h3>
+                    <div class="text-lg text-gray-600 mb-3">${info.position}</div>
+                    <span class="px-2 py-1 rounded-full text-xs font-medium status-badge ${statusClass}">${info.status}</span>
+                    ${formattedDate ? `<div class="text-sm text-gray-500 mt-2">记录时间: ${formattedDate}</div>` : ''}
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="text-sm text-gray-500 mb-1">工作地点</div>
+                        <div>${info.location || '-'}</div>
+                    </div>
+                    
+                    <div>
+                        <div class="text-sm text-gray-500 mb-1">投递平台</div>
+                        <div>${info.platform || '-'}</div>
+                    </div>
+                </div>
+                
+                ${info.link ? `
+                <div>
+                    <div class="text-sm text-gray-500 mb-1">招聘链接</div>
+                    <a href="${info.link}" target="_blank" class="text-primary hover:underline flex items-center">
+                        <i class="fa fa-external-link mr-1"></i>
+                        ${info.link.length > 50 ? info.link.substring(0, 50) + '...' : info.link}
+                    </a>
+                </div>
+                ` : ''}
+                
+                ${info.feedback ? `
+                <div>
+                    <div class="text-sm text-gray-500 mb-1">反馈记录</div>
+                    <div class="bg-gray-50 p-3 rounded-lg">${formatText(info.feedback)}</div>
+                </div>
+                ` : ''}
+                
+                ${info.notes ? `
+                <div>
+                    <div class="text-sm text-gray-500 mb-1">备注信息</div>
+                    <div class="bg-gray-50 p-3 rounded-lg">${formatText(info.notes)}</div>
+                </div>
+                ` : ''}
+                
+                <div class="flex justify-end space-x-3 pt-4 border-t border-gray-100">
+                    <!-- 详情中的复制按钮 -->
+                    <button id="copy-from-detail" class="px-5 py-2 border border-green-300 text-green-600 rounded-lg hover:bg-green-50 transition-custom">
+                        <i class="fa fa-copy mr-1"></i> 复制信息
+                    </button>
+                    <!-- 详情中的编辑按钮 -->
+                    <button id="edit-from-detail" class="px-5 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-custom">
+                        <i class="fa fa-edit mr-1"></i> 编辑
+                    </button>
+                    <button id="close-detail-btn" class="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-custom shadow-sm">
+                        关闭
+                    </button>
+                </div>
+            `;
+
+            // 显示详情模态框
+            detailModal.classList.remove('hidden');
+
+            // 为详情中的按钮添加事件
+            document.getElementById('copy-from-detail').addEventListener('click', () => {
+                copyRecruitmentInfo(id);
+            });
+            
+            document.getElementById('edit-from-detail').addEventListener('click', () => {
+                closeDetailModal();
+                editInfo(id);
+            });
+
+            document.getElementById('close-detail-btn').addEventListener('click', closeDetailModal);
+        }
+
+        // 关闭详情模态框
+        function closeDetailModal() {
+            detailModal.classList.add('hidden');
+        }
+
+        // 编辑信息
+        function editInfo(id) {
+            const info = recruitmentData.find(item => item.id === id);
+            if (info) {
+                openModal(true, info);
+            }
+        }
+
+        // 删除信息
+        function deleteInfo(id) {
+            if (confirm('确定要删除这条信息吗？')) {
+                recruitmentData = recruitmentData.filter(item => item.id !== id);
+                localStorage.setItem('recruitmentData', JSON.stringify(recruitmentData));
+                renderList();
+                updateStats();
+            }
+        }
+
+        // 打开统计模态框
+        function openStatsModal() {
+            updateStats();
+            statsModal.classList.remove('hidden');
+        }
+
+        // 关闭统计模态框
+        function closeStatsModal() {
+            statsModal.classList.add('hidden');
+        }
+
+        // 更新统计数据
+        function updateStats() {
+            // 计算各状态数量
+            const statusCount = {
+                'not投递': 0,
+                '已投递': 0,
+                '笔试': 0,
+                '面试': 0,
+                'offer': 0,
+                '拒绝': 0
+            };
+
+            recruitmentData.forEach(item => {
+                if (statusCount.hasOwnProperty(item.status)) {
+                    statusCount[item.status]++;
+                }
+            });
+
+            // 总投递数
+            const total = recruitmentData.length;
+            // 进行中的数量（已投递、笔试、面试）
+            const inProgress = statusCount['已投递'] + statusCount['笔试'] + statusCount['面试'];
+            // Offer数量
+            const offers = statusCount['offer'];
+
+            // 更新统计数字
+            document.getElementById('total-stats').textContent = total;
+            document.getElementById('progress-stats').textContent = inProgress;
+            document.getElementById('offer-stats').textContent = offers;
+
+            // 生成状态分布图表
+            const statusChart = document.getElementById('status-chart');
+            statusChart.innerHTML = '';
+
+            const statusLabels = {
+                'not投递': '未投递',
+                '已投递': '已投递',
+                '笔试': '已笔试',
+                '面试': '已面试',
+                'offer': '已录用',
+                '拒绝': '已拒绝'
+            };
+
+            const statusColors = {
+                'not投递': 'bg-gray-500',
+                '已投递': 'bg-blue-500',
+                '笔试': 'bg-purple-500',
+                '面试': 'bg-yellow-500',
+                'offer': 'bg-green-500',
+                '拒绝': 'bg-red-500'
+            };
+
+            // 按状态数量排序
+            const sortedStatuses = Object.keys(statusCount).sort((a, b) => statusCount[b] - statusCount[a]);
+
+            sortedStatuses.forEach(status => {
+                const count = statusCount[status];
+                if (count === 0) return;
+
+                const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+
+                const statusItem = document.createElement('div');
+                statusItem.className = 'flex items-center gap-3';
+                statusItem.innerHTML = `
+                    <div class="w-32 text-sm">${statusLabels[status]} (${count})</div>
+                    <div class="flex-grow bg-gray-200 rounded-full h-2.5">
+                        <div class="${statusColors[status]} h-2.5 rounded-full" style="width: ${percentage}%"></div>
+                    </div>
+                    <div class="w-10 text-sm text-right">${percentage}%</div>
+                `;
+
+                statusChart.appendChild(statusItem);
+            });
+        }
+
+        // 格式化文本（将换行符转换为<br>）
+        function formatText(text) {
+            return text.replace(/\n/g, '<br>');
+        }
+    </script>
+
+
+</body>
+
+</html>
